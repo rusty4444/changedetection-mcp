@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import uuid as _uuid
 from datetime import datetime
 from typing import Any
 
@@ -36,6 +38,33 @@ def _headers() -> dict[str, str]:
     }
 
 
+_SNAPSHOT_REF_RE = re.compile(r"^(?:latest|previous|\d{1,20}(?:\.\d{1,9})?)$")
+
+
+def normalise_watch_uuid(uuid: str) -> str:
+    """Return the canonical lower-case form of a watch UUID.
+
+    The UUID is placed straight into the request path, so anything that is not
+    a UUID ("../tag/<id>", "<uuid>?x=1", "<uuid>/history") would reach a
+    different endpoint than the tool intends.  Reject it before any request.
+    """
+    try:
+        return str(_uuid.UUID(str(uuid).strip()))
+    except (ValueError, AttributeError, TypeError):
+        raise ValueError(f"Invalid watch UUID: {uuid!r}") from None
+
+
+def _snapshot_ref(timestamp: str) -> str:
+    """Validate a snapshot timestamp or the 'latest'/'previous' shortcut."""
+    value = str(timestamp).strip()
+    if not _SNAPSHOT_REF_RE.match(value):
+        raise ValueError(
+            f"Invalid snapshot timestamp: {timestamp!r} "
+            "(use a timestamp from get_watch_history, 'latest' or 'previous')"
+        )
+    return value
+
+
 # ── Watches ──────────────────────────────────────────────────────────
 
 
@@ -64,6 +93,7 @@ def list_watches(tag: str | None = None) -> list[dict[str, Any]]:
 
 def get_watch(uuid: str) -> dict[str, Any]:
     """Return a single watch's full config + state."""
+    uuid = normalise_watch_uuid(uuid)
     r = httpx.get(f"{_get_base_url()}/watch/{uuid}", headers=_headers(), timeout=15)
     r.raise_for_status()
     return r.json()
@@ -80,6 +110,7 @@ def create_watch(url: str, **kwargs: Any) -> dict[str, Any]:
 
 def update_watch(uuid: str, **kwargs: Any) -> dict[str, Any]:
     """Update a watch.  Supports partial updates (only keys you provide change)."""
+    uuid = normalise_watch_uuid(uuid)
     body = {k: v for k, v in kwargs.items() if v is not None}
     r = httpx.put(f"{_get_base_url()}/watch/{uuid}", headers=_headers(), json=body, timeout=15)
     r.raise_for_status()
@@ -89,6 +120,7 @@ def update_watch(uuid: str, **kwargs: Any) -> dict[str, Any]:
 
 def delete_watch(uuid: str) -> dict[str, Any]:
     """Delete a watch and all its history."""
+    uuid = normalise_watch_uuid(uuid)
     r = httpx.delete(f"{_get_base_url()}/watch/{uuid}", headers=_headers(), timeout=15)
     r.raise_for_status()
     # DELETE returns 204 No Content (empty body)
@@ -97,6 +129,7 @@ def delete_watch(uuid: str) -> dict[str, Any]:
 
 def recheck_watch(uuid: str) -> dict[str, Any]:
     """Trigger an immediate recheck and return updated watch."""
+    uuid = normalise_watch_uuid(uuid)
     r = httpx.get(
         f"{_get_base_url()}/watch/{uuid}",
         headers=_headers(),
@@ -118,6 +151,7 @@ def get_watch_history(uuid: str) -> list[str]:
     the timestamps, sorted chronologically so that slicing off the tail
     gives the most recent snapshots.
     """
+    uuid = normalise_watch_uuid(uuid)
     r = httpx.get(f"{_get_base_url()}/watch/{uuid}/history", headers=_headers(), timeout=15)
     r.raise_for_status()
     data = r.json()
@@ -150,6 +184,9 @@ def get_snapshot_diff(
     the server wrap every line in @added_PLACEMARKER_OPEN/@removed_...
     sentinels, whereas false yields readable "(added) ..." prefixes.
     """
+    uuid = normalise_watch_uuid(uuid)
+    from_timestamp = _snapshot_ref(from_timestamp)
+    to_timestamp = _snapshot_ref(to_timestamp)
     params = {
         "format": format,
         "no_markup": str(no_markup).lower(),

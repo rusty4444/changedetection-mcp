@@ -1,8 +1,16 @@
 """Debug recheck API response format."""
+import os
+import sys
+
 import httpx
 
-h = {"x-api-key": "54e4350420a0e96b4f01c815e20095a5", "Content-Type": "application/json"}
-base = "http://localhost:5005/api/v1"
+# Read the instance and key from the environment; never commit a real API key.
+_api_key = os.environ.get("CHANGEDETECTION_API_KEY")
+if not _api_key:
+    sys.exit("Set CHANGEDETECTION_API_KEY (and optionally CHANGEDETECTION_BASE_URL) first.")
+
+h = {"x-api-key": _api_key, "Content-Type": "application/json"}
+base = os.environ.get("CHANGEDETECTION_BASE_URL", "http://localhost:5000").rstrip("/") + "/api/v1"
 
 # Create a watch first
 r = httpx.post(f"{base}/watch", headers=h, json={"url": "https://httpbin.org/get", "paused": True}, timeout=5)

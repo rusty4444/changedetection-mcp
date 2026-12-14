@@ -30,7 +30,7 @@ def test_no_markup_defaults_to_false(monkeypatch):
     # readable "(added) ..." prefixes.
     captured = _capture_params(monkeypatch)
 
-    client.get_snapshot_diff("watch-1", "previous", "latest")
+    client.get_snapshot_diff("6b1f3c0e-2d4a-4e8b-9a7c-1f2e3d4c5b6a", "previous", "latest")
 
     assert captured["params"]["no_markup"] == "false"
 
@@ -38,7 +38,7 @@ def test_no_markup_defaults_to_false(monkeypatch):
 def test_default_params_request_a_changes_only_text_diff(monkeypatch):
     captured = _capture_params(monkeypatch)
 
-    client.get_snapshot_diff("watch-1", "previous", "latest")
+    client.get_snapshot_diff("6b1f3c0e-2d4a-4e8b-9a7c-1f2e3d4c5b6a", "previous", "latest")
 
     assert captured["params"]["format"] == "text"
     assert captured["params"]["changesOnly"] == "true"
@@ -48,7 +48,7 @@ def test_default_params_request_a_changes_only_text_diff(monkeypatch):
 def test_no_markup_can_still_be_opted_into(monkeypatch):
     captured = _capture_params(monkeypatch)
 
-    client.get_snapshot_diff("watch-1", "previous", "latest", no_markup=True)
+    client.get_snapshot_diff("6b1f3c0e-2d4a-4e8b-9a7c-1f2e3d4c5b6a", "previous", "latest", no_markup=True)
 
     assert captured["params"]["no_markup"] == "true"
 
@@ -56,6 +56,6 @@ def test_no_markup_can_still_be_opted_into(monkeypatch):
 def test_timestamps_are_placed_in_the_request_path(monkeypatch):
     captured = _capture_params(monkeypatch)
 
-    client.get_snapshot_diff("watch-1", "1767507456", "1785824349")
+    client.get_snapshot_diff("6b1f3c0e-2d4a-4e8b-9a7c-1f2e3d4c5b6a", "1767507456", "1785824349")
 
-    assert captured["url"].endswith("/watch/watch-1/difference/1767507456/1785824349")
+    assert captured["url"].endswith("/watch/6b1f3c0e-2d4a-4e8b-9a7c-1f2e3d4c5b6a/difference/1767507456/1785824349")

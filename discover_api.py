@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
 """Discover available API endpoints on the running changedetection instance."""
+import os
+import sys
+
 import httpx
 
-h = {"x-api-key": "54e4350420a0e96b4f01c815e20095a5", "Content-Type": "application/json"}
-base = "http://localhost:5005/api/v1"
-first_uuid = "b80d0df5-39c7-4180-a1ca-ed76246030fc"
+# Read the instance and key from the environment; never commit a real API key.
+_api_key = os.environ.get("CHANGEDETECTION_API_KEY")
+if not _api_key:
+    sys.exit("Set CHANGEDETECTION_API_KEY (and optionally CHANGEDETECTION_BASE_URL) first.")
+
+h = {"x-api-key": _api_key, "Content-Type": "application/json"}
+base = os.environ.get("CHANGEDETECTION_BASE_URL", "http://localhost:5000").rstrip("/") + "/api/v1"
+# This probe PUTs and DELETEs the watch you name, so pass a throwaway one.
+if len(sys.argv) != 2:
+    sys.exit("Usage: discover_api.py <uuid-of-a-throwaway-watch>")
+first_uuid = sys.argv[1]
 
 paths = [
     ("GET", "/watch"),
