@@ -215,6 +215,7 @@ def register_tools(mcp: FastMCP) -> None:
         """Create a new tag/group for organising watches."""
         try:
             data = api.create_tag(title)
+            _invalidate_tag_cache()
             return f"Created tag: {data.get('title', data.get('name', title))}"
         except Exception as e:
             return f"Error creating tag: {e}"
@@ -268,21 +269,37 @@ def _default_action_limit_per_watch() -> int:
         return DEFAULT_ACTION_LIMIT_PER_WATCH
 
 
+def _fuse_key(uuid: str) -> str:
+    """Key the fuse by canonical UUID so case or whitespace can't dodge it."""
+    try:
+        return api.normalise_watch_uuid(uuid)
+    except ValueError:
+        return str(uuid).strip().lower()
+
+
+def _invalidate_tag_cache() -> None:
+    """Forget cached tag names so a newly created tag resolves next time."""
+    global _tag_cache
+    _tag_cache = None
+
+
 def _arm_watch_action_limit(uuid: str, action_limit: int | None) -> str:
     """Arm or disable the per-watch mutating-action fuse."""
+    key = _fuse_key(uuid)
     limit = _default_action_limit_per_watch() if action_limit is None else max(0, int(action_limit))
     if limit == 0:
-        _watch_action_budgets.pop(uuid, None)
+        _watch_action_budgets.pop(key, None)
         return f"Action fuse disabled for watch `{uuid}`."
 
-    _watch_action_budgets[uuid] = limit
+    _watch_action_budgets[key] = limit
     plural = "action" if limit == 1 else "actions"
     return f"Action fuse armed for watch `{uuid}`: {limit} mutating {plural} remaining."
 
 
 def _consume_watch_action(uuid: str, action_name: str) -> str | None:
     """Consume one action from an armed watch fuse; return an error if exhausted."""
-    remaining = _watch_action_budgets.get(uuid)
+    key = _fuse_key(uuid)
+    remaining = _watch_action_budgets.get(key)
     if remaining is None:
         return None
     if remaining <= 0:
@@ -292,7 +309,7 @@ def _consume_watch_action(uuid: str, action_name: str) -> str | None:
             "or with `action_limit=0` to disable it for this watch."
         )
 
-    _watch_action_budgets[uuid] = remaining - 1
+    _watch_action_budgets[key] = remaining - 1
     return None
 
 

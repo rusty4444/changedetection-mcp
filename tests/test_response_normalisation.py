@@ -56,7 +56,7 @@ def _history_via_client(monkeypatch, payload) -> list[str]:
             return payload
 
     monkeypatch.setattr(httpx, "get", lambda url, **kwargs: _FakeResponse())
-    return client.get_watch_history("watch-1")
+    return client.get_watch_history("6b1f3c0e-2d4a-4e8b-9a7c-1f2e3d4c5b6a")
 
 
 def test_history_dict_is_reduced_to_timestamps_oldest_first(monkeypatch):
