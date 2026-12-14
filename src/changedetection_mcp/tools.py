@@ -183,6 +183,54 @@ def register_tools(mcp: FastMCP) -> None:
         except Exception as e:
             return f"Error getting diff: {e}"
 
+    @mcp.tool()
+    async def get_changes(
+        from_time: Annotated[str, Field(description="Start of the period (not included): unix seconds or an ISO 8601 date/datetime, UTC unless it says otherwise, e.g. '2026-10-01'")],
+        to_time: Annotated[str | None, Field(description="End of the period (included). Defaults to now.")] = None,
+        tag: Annotated[str | None, Field(description="Only watches in this tag/group, by name or UUID")] = None,
+        uuids: Annotated[list[str] | None, Field(description="Only these watch UUIDs (ignored when tag is given)")] = None,
+        mode: Annotated[str, Field(description="'net_change' (default): one diff per watch for the whole period; 'each': one diff per snapshot")] = "net_change",
+        limit: Annotated[int, Field(description="How many changed watches to return (1-1000)")] = 50,
+        offset: Annotated[int, Field(description="Skip this many changed watches, for paging")] = 0,
+    ) -> str:
+        """Summarise what changed across many watches between two dates, as unified diffs.
+
+        Use this for digests ("what changed on my competitor pages this month?")
+        instead of calling get_snapshot_diff once per watch. Needs a
+        changedetection.io version with the /changes API.
+        """
+        if mode not in ("net_change", "each"):
+            return "Error getting changes: mode must be 'net_change' or 'each'"
+        limit = min(max(int(limit), 1), 1000)
+        offset = max(int(offset), 0)
+        try:
+            text = api.get_changes(
+                from_time, to_time, tag=tag, uuids=uuids, mode=mode, limit=limit, offset=offset,
+            )
+            return text or "No changes in that period."
+        except Exception as e:
+            return f"Error getting changes: {_explain_http_error(e, '/changes')}"
+
+    @mcp.tool()
+    async def get_snapshot(
+        uuid: Annotated[str, Field(description="The watch UUID")],
+        timestamp: Annotated[str, Field(description="Snapshot timestamp from get_watch_history, or 'latest'")] = "latest",
+    ) -> str:
+        """Get the stored text of a page snapshot, e.g. to answer a question about its current content."""
+        try:
+            text = api.get_snapshot(uuid, timestamp)
+        except Exception as e:
+            return f"Error getting snapshot: {e}"
+        if not text:
+            return f"Snapshot {timestamp} of watch {uuid} is empty."
+        limit = api.MAX_SNAPSHOT_CHARS
+        if len(text) > limit:
+            return (
+                f"{text[:limit]}\n\n[Snapshot truncated: showing the first {limit} of "
+                f"{len(text)} characters. Use get_snapshot_diff to see what changed.]"
+            )
+        return text
+
     # ── Tags ────────────────────────────────────────────────────────────
 
     @mcp.tool()
@@ -311,6 +359,17 @@ def _consume_watch_action(uuid: str, action_name: str) -> str | None:
 
     _watch_action_budgets[key] = remaining - 1
     return None
+
+
+def _explain_http_error(error: Exception, endpoint: str) -> str:
+    """Point at an outdated server when an endpoint is missing, not at the caller."""
+    response = getattr(error, "response", None)
+    if getattr(response, "status_code", None) == 404 and endpoint == "/changes":
+        return (
+            f"{error} (this changedetection.io server may be too old for the "
+            "/changes API, or the tag or watch was not found)"
+        )
+    return str(error)
 
 
 def _resolve_tag_uuid(tag_name: str) -> str | None:
