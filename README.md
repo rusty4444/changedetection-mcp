@@ -74,7 +74,7 @@ hermes config set changedetection.api_key "your-api-key"
 
 | Tool | Description |
 |------|-------------|
-| `list_watches` | List all watches (optional tag filter, limit/offset) |
+| `list_watches` | List all watches (optional tag filter) |
 | `get_watch` | Get full details of a single watch |
 | `create_watch` | Create a new watch from a URL |
 | `update_watch` | Update an existing watch (pause, rename, change schedule, etc.) |
@@ -82,6 +82,8 @@ hermes config set changedetection.api_key "your-api-key"
 | `recheck_watch` | Trigger an immediate recheck |
 | `get_watch_history` | List change history snapshots for a watch |
 | `get_snapshot_diff` | Get diff between two snapshots |
+| `get_changes` | Every change across a tag, a list of watches or all of them between two dates (uses changedetection.io's `/changes` API) |
+| `get_snapshot` | Stored text of one snapshot, `latest` by default (truncated at 20,000 characters) |
 | `search_watches` | Full-text search by URL or title |
 | `list_tags` | List all tags/groups |
 | `create_tag` | Create a tag for organisation |

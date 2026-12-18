@@ -203,6 +203,57 @@ def get_snapshot_diff(
     return r.text
 
 
+MAX_SNAPSHOT_CHARS = 20_000
+
+
+def get_snapshot(uuid: str, timestamp: str = "latest") -> str:
+    """Return the stored text of one snapshot ('latest' or a history timestamp)."""
+    r = httpx.get(
+        f"{_get_base_url()}/watch/{uuid}/history/{timestamp}",
+        headers=_headers(),
+        timeout=15,
+    )
+    r.raise_for_status()
+    return r.text
+
+
+def get_changes(
+    from_time: str,
+    to_time: str | None = None,
+    *,
+    tag: str | None = None,
+    uuids: list[str] | None = None,
+    mode: str = "net_change",
+    context: int = 1,
+    max_lines_per_watch: int = 200,
+    limit: int = 50,
+    offset: int = 0,
+) -> str:
+    """Return every change across watches between two times as unified diffs.
+
+    Wraps changedetection.io's /changes endpoint, which is built for digests
+    and AI assistants ("what changed on these pages this month?").
+    """
+    params: dict[str, str] = {
+        "from": str(from_time),
+        "mode": mode,
+        "context": str(context),
+        "max_lines_per_watch": str(max_lines_per_watch),
+        "limit": str(limit),
+        "offset": str(offset),
+        "format": "unified",
+    }
+    if to_time:
+        params["to"] = str(to_time)
+    if tag:
+        params["tag"] = tag
+    elif uuids:
+        params["uuids"] = ",".join(uuids)
+    r = httpx.get(f"{_get_base_url()}/changes", headers=_headers(), params=params, timeout=30)
+    r.raise_for_status()
+    return r.text
+
+
 # ── Tags ─────────────────────────────────────────────────────────────
 
 
